@@ -92,7 +92,7 @@ def check_workflow() -> list[str]:
     errors = []
     expected = (
         {"init", "status", "context-optimize", "support-bundle", "purge"},
-        {"physical-optimize", "rtl-optimize", "signoff", "run", "status", "profiles"},
+        {"physical-optimize", "physical-agents", "rtl-optimize", "signoff", "run", "status", "profiles"},
     )
     for parser, commands in zip((build_parser(), build_enterprise_parser()), expected, strict=True):
         actual = next(action.choices for action in parser._actions if isinstance(action, argparse._SubParsersAction))
@@ -137,9 +137,29 @@ def check_evidence(root: Path = ROOT, *, require_artifacts: bool = False) -> lis
                 errors.append(f"{manifest.name}: invalid or unsafe artifact {artifact['path']}")
                 continue
             paths[path] = artifact["sha256"]
-        if require_artifacts or any(path.exists() for path in paths):
-            errors.extend(_check_artifact_files(manifest, paths))
+        present = {path: digest for path, digest in paths.items() if path.exists()}
+        retained = any(not _shared_evidence_input(root, path) for path in present)
+        errors.extend(_check_artifact_files(manifest, paths if require_artifacts or retained else present))
     return errors
+
+
+def _shared_evidence_input(root: Path, path: Path) -> bool:
+    relative = path.relative_to(root)
+    shared = (
+        "src",
+        "scripts",
+        "schemas",
+        "docs",
+        "tests",
+        "qualification/fixtures",
+        "qualification/policies",
+        ".dv-platform/sky130/pdk",
+        ".dv-platform/sky130/tools",
+    )
+    # Shared dependencies and referenced manifests do not establish that an execution was retained.
+    return (relative.parent == Path("qualification/evidence/PHYS-01") and relative.suffix == ".json") or any(
+        relative.is_relative_to(prefix) for prefix in shared
+    )
 
 
 def _check_artifact_files(manifest: Path, paths: dict[Path, str]) -> list[str]:

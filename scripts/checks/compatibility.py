@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_BASELINE = ROOT / "qualification/policies/compatibility-baseline-v1.json"
+DEFAULT_BASELINE = ROOT / "qualification/policies/compatibility-baseline-v7.json"
 COMPATIBILITY_ROOTS = {
     "dv_platform.cli",
     "dv_platform.configuration",
@@ -155,6 +155,7 @@ def capture_cli_contracts() -> dict[str, object]:
         "main_help": _cli_case(("--help",)),
         "main_invalid": _cli_case(("not-a-command",)),
         "enterprise_help": _cli_case(("--help",), enterprise=True),
+        "enterprise_physical_help": _cli_case(("physical-optimize", "--help"), enterprise=True),
     }
 
 
@@ -184,7 +185,14 @@ def capture_schema_versions() -> dict[str, object]:
 
 def capture_runtime_assets() -> list[dict[str, object]]:
     paths = [
-        *(ROOT / "src/dv_platform" / name for name in ("physical_design.tcl", "sky130_flow.tcl", "sky130-pin.json")),
+        *(
+            ROOT / "src/dv_platform" / name
+            for name in (
+                "physical_design.tcl",
+                "sky130_flow.tcl",
+                "sky130-pin.json",
+            )
+        ),
         *sorted((ROOT / "schemas").rglob("*.json")),
     ]
     return [
