@@ -52,6 +52,18 @@ class Sky130PreparationTests(TestCase):
         self.assertIn("source/original.v", project["inputs"])
         self.assertEqual((path.parent / "source/original.v").read_bytes(), reference.read_bytes())
         self.assertEqual((path.parent / "tracks.tcl").read_text().count("make_tracks"), 1)
+        flow = (path.parent / project["flow"]).read_text()
+        self.assertNotIn("pd_checkpoint", flow)
+        stages = (
+            "read_verilog",
+            "initialize_floorplan",
+            "global_placement",
+            "clock_tree_synthesis",
+            "global_route",
+            "detailed_route",
+        )
+        positions = [flow.index(stage) for stage in stages]
+        self.assertEqual(positions, sorted(positions))
         self.assertEqual(set(lock["files"]), {*sky130.PDK_ASSETS, "tracks.tcl", "technology/fill.json"})
         with self.assertRaises(FileExistsError):
             sky130.create_project(path.parent, pdk, design="cpu_top", reference=reference, mapped=reference)

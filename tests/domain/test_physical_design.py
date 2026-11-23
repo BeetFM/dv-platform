@@ -1,10 +1,18 @@
 import json
+import shutil
+import subprocess
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 
-from dv_platform.physical_design import METRICS, load_physical_project, read_physical_analysis, tcl_string
+from dv_platform.physical_design import (
+    METRICS,
+    load_physical_project,
+    physical_driver,
+    read_physical_analysis,
+    tcl_string,
+)
 
 
 def project_fixture(root):
@@ -75,6 +83,7 @@ class PhysicalDesignTests(TestCase):
                 {"parasitics": "cells.lib"},
                 {"inputs": ["flow.tcl", "cells.lib"]},
                 {"inputs": project["inputs"] + ["pd-power.json"]},
+                {"inputs": project["inputs"] + ["pd-drc.rpt"]},
                 {"inputs": project["inputs"] + ["sta-driver.tcl"]},
                 {"libraries": ["a/../cells.lib"]},
                 {"constraints": ["constraints.sdc", "constraints.sdc"]},
@@ -82,6 +91,83 @@ class PhysicalDesignTests(TestCase):
                 path.write_text(json.dumps({**project, **changes}))
                 with self.subTest(changes=changes), self.assertRaises(ValueError):
                     load_physical_project(path)
+
+    @skipUnless(shutil.which("tclsh"), "Tcl interpreter is not installed")
+    def test_checkpoint_drc_replays_native_counts_and_rejects_missing_evidence(self):
+        script = physical_driver({"flow": "flow.tcl"}, None)
+        block = script[
+            script.index("file delete -force pd-drc.rpt") : script.index("utl::metric PD::antenna_violations")
+        ]
+        cases = (
+            (0, "DRT", "::category", 1, 0, 0, None),
+            (167, "DRT", "::category", 1, 1, 0, None),
+            (2, "DRT", "::category", 1, 1, 0, None),
+            (0, "OTHER", "::category", 1, 0, 0, "marker category"),
+            (0, "DRT", "NULL", 1, 0, 0, "marker category"),
+            (-1, "DRT", "::category", 1, 1, 0, "invalid native DRC count"),
+            ("invalid", "DRT", "::category", 1, 1, 0, "invalid native DRC count"),
+            (0, "DRT", "::category", 0, 0, 0, "native DRC report"),
+            (167, "DRT", "::category", 1, 0, 0, "native DRC report"),
+            (0, "DRT", "::category", 1, 0, 1, "native DRC unavailable"),
+        )
+        stubs = r"""
+namespace eval ord {proc get_db_block {} {return ::block}}
+proc ::block {method name} {
+  if {$method ne "findMarkerCategory" || $name ne "dv_platform_physical"} {error "wrong marker lookup"}
+  return $::category_name
+}
+proc ::category {method} {
+  switch -- $method {
+    getSource {return $::source}
+    getMarkerCount {return $::count}
+    default {error "native recursive marker count is required"}
+  }
+}
+namespace eval drt {
+  proc check_drc {args} {
+    if {$args ne "-output_file pd-drc.rpt -marker_name dv_platform_physical"} {error "wrong native DRC command"}
+    if {$::fail} {error "native DRC unavailable"}
+    if {$::write_report} {
+      set report [open pd-drc.rpt w]
+      if {$::nonempty} {puts $report "native finding"}
+      close $report
+    }
+  }
+}
+namespace eval utl {proc metric {name value} {puts "$name $value"}}
+proc detailed_route_num_drvs {} {error "cached router counter must not be read"}
+"""
+        for count, source, category, write, nonempty, fail, error in cases:
+            with self.subTest(count=count, source=source, category=category, write=write, nonempty=nonempty, fail=fail):
+                with TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    (root / "pd-drc.rpt").write_text("stale finding\n")
+                    values = {
+                        "count": count,
+                        "source": source,
+                        "category_name": category,
+                        "write_report": write,
+                        "nonempty": nonempty,
+                        "fail": fail,
+                    }
+                    setup = "\n".join(f"set {key} {tcl_string(str(value))}" for key, value in values.items())
+                    (root / "probe.tcl").write_text(setup + "\n" + stubs + "\n" + block)
+                    run = subprocess.run(
+                        ["tclsh", "probe.tcl"], cwd=root, capture_output=True, text=True, timeout=10, check=False
+                    )
+                    if error is None:
+                        self.assertEqual(run.returncode, 0, run.stderr)
+                        self.assertEqual(run.stdout.strip(), f"PD::drc_violations {count}")
+                        self.assertEqual((root / "pd-drc.rpt").stat().st_size > 0, bool(nonempty))
+                        metrics = native_metrics()
+                        metrics["PD::drc_violations"] = int(run.stdout.split()[-1])
+                        path = root / "pd-metrics.json"
+                        path.write_text(json.dumps(metrics))
+                        path.with_name("pd-power.json").write_text(json.dumps({"Total": {"total": 0.0024}}))
+                        self.assertEqual("drc_violations" in read_physical_analysis(path)["failures"], count > 0)
+                    else:
+                        self.assertNotEqual(run.returncode, 0)
+                        self.assertIn(error, run.stderr)
 
     def test_input_symlinks_and_missing_assets_are_rejected(self):
         with TemporaryDirectory() as directory:

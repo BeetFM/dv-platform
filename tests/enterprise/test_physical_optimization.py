@@ -283,6 +283,7 @@ class PhysicalOptimizationTests(TestCase):
                 target = work / name
                 target.parent.mkdir(exist_ok=True)
                 target.write_text("test evidence\n")
+            (work / "pd-drc.rpt").write_text("")
             metrics = native_metrics()
             metrics["PD::view_count"] = 3
             (work / "pd-metrics.json").write_text(json.dumps(metrics))
@@ -319,6 +320,7 @@ class PhysicalOptimizationTests(TestCase):
                         self.config, work, self.root, trial, inputs, {"openroad": "fake", "sta": "fake"}, None
                     )
                     self.assertEqual(result["implementation_view_count"], 3)
+                    self.assertEqual(result["artifacts"]["pd-drc.rpt"], file_digest(work / "pd-drc.rpt"))
                 else:
                     reason = (
                         "requires one declared typical primary scenario"

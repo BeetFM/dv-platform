@@ -27,6 +27,24 @@ class LiteLLMClientBranchTests(unittest.TestCase):
             with self.assertRaisesRegex(AIPlanningError, "not installed"):
                 LiteLLMModelClient().complete(self._request())
 
+    def test_reused_client_sends_fresh_messages_without_previous_requests_or_responses(self) -> None:
+        calls = []
+
+        class FakeLiteLLM:
+            @staticmethod
+            def completion(**kwargs):
+                calls.append(kwargs)
+                return {"choices": [{"message": {"content": "previous response"}}]}
+
+        with patch("dv_platform.ai.model_client.importlib.import_module", return_value=FakeLiteLLM):
+            client = LiteLLMModelClient()
+            for prompt in ("first checkpoint", "second checkpoint"):
+                client.complete(replace(self._request(), user_prompt=prompt))
+        for call, prompt in zip(calls, ("first checkpoint", "second checkpoint"), strict=True):
+            self.assertEqual(
+                call["messages"], [{"role": "system", "content": "system"}, {"role": "user", "content": prompt}]
+            )
+
     def test_reasoning_models_do_not_receive_unsupported_sampling_parameters(self) -> None:
         for reasoning in (True, False, RuntimeError("capability unavailable")):
             calls = []

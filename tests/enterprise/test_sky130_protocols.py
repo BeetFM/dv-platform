@@ -8,7 +8,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from dv_platform.enterprise import layout, power, timing
-from dv_platform.physical_design import write_document
+from dv_platform.physical_design import file_digest, write_document
 from tests.ai.test_physical_design import analysis
 from tests.support.signoff import project_v2
 
@@ -38,6 +38,39 @@ def timing_report(root, stem, *, setup=3.0):
     (root / f"{stem}.checks.rpt").write_text("analysis_complete=1\n")
     (root / f"{stem}.activity.rpt").write_text("vcd 98\ninput 1\nunannotated 1\n")
     (root / f"{stem}.sdc").write_text("create_clock -name clk -period 10 [get_ports clk]\n")
+    return data
+
+
+def electrical_report(stage, *, shorted=False, **changes):
+    data = {
+        "checked_power_pins": 4,
+        "violations": 0,
+        "dbu_per_micron": 1000,
+        "fixed_supply_rectangles": {"VPWR": 1, "VGND": 1},
+        "fixed_supply_layers": ["met1"],
+    }
+    data.update(changes)
+    write_document(stage / "electrical-pins.json", data)
+    ground = "1,1,3,3" if shorted else "5,5,7,7"
+    (stage / "fixed-supply.csv").write_text("net,layer,xl,yl,xh,yh\nVPWR,met1,0,0,2,2\nVGND,met1," + ground + "\n")
+    return data
+
+
+def fixed_supply_report(stage, *, shorted=False, **changes):
+    markers = [{"layer": "met1", "kind": "overlap", "nets": ["VPWR", "VGND"], "box_dbu": [1, 1, 2, 2]}]
+    data = {
+        "status": "complete",
+        "shape_counts": {"VPWR": 1, "VGND": 1},
+        "checked_layers": ["met1"],
+        "shorted_layers": ["met1"] if shorted else [],
+        "marker_count": int(shorted),
+        "markers": markers if shorted else [],
+    }
+    data.update(changes)
+    write_document(stage / "fixed-supply.json", data)
+    (stage / "fixed-supply-markers.csv").write_text(
+        "layer,kind,xl,yl,xh,yh\n" + ("met1,overlap,1,1,2,2\n" if shorted else "")
+    )
     return data
 
 
@@ -357,14 +390,66 @@ class PowerProtocolTests(TestCase):
         ):
 
             def execute(*args, report=report, **kwargs):
-                write_document(self.stage / "electrical.json", report)
+                if args[2].endswith("-fixed-supply"):
+                    fixed_supply_report(self.stage)
+                else:
+                    electrical_report(self.stage, **report)
 
             with patch.object(power, "run_native", side_effect=execute):
                 if report["checked_power_pins"] and type(report["violations"]) is int:
-                    self.assertEqual(power.electrical_connectivity(self.root, self.project, self.stage), report)
+                    actual = power.electrical_connectivity(self.root, self.project, self.stage)
+                    self.assertEqual(actual["checked_power_pins"], report["checked_power_pins"])
+                    self.assertEqual(actual["violations"], report["violations"])
+                    self.assertEqual(actual["fixed_supply_geometry"]["marker_count"], 0)
                 else:
                     with self.assertRaises(ValueError):
                         power.electrical_connectivity(self.root, self.project, self.stage)
+
+    def test_fixed_supply_contacts_fail_erc_without_rewriting_native_evidence(self):
+        native_hash = []
+
+        def execute(command, work, stem, **kwargs):
+            if stem.endswith("-fixed-supply"):
+                fixed_supply_report(self.stage, shorted=True)
+            else:
+                electrical_report(self.stage, shorted=True, violations=2)
+                native_hash.append(file_digest(self.stage / "electrical-pins.json"))
+
+        with patch.object(power, "run_native", side_effect=execute):
+            report = power.electrical_connectivity(self.root, self.project, self.stage)
+        self.assertEqual(report["violations"], 3)
+        self.assertEqual(report["fixed_supply_geometry"]["shorted_layers"], ["met1"])
+        self.assertEqual(native_hash, [file_digest(self.stage / "electrical-pins.json")])
+        self.assertEqual(json.loads((self.stage / "electrical.json").read_text()), report)
+
+    def test_incomplete_fixed_supply_results_or_changed_masks_cannot_pass_erc(self):
+        cases = (
+            {"status": "partial"},
+            {"shape_counts": {"VPWR": 2, "VGND": 1}},
+            {"shape_counts": {"VPWR": True, "VGND": 1}},
+            {"checked_layers": []},
+            {"checked_layers": ["met2"]},
+            {"shorted_layers": ["met2"], "marker_count": 1},
+            {"shorted_layers": ["met1", "met1"], "marker_count": 2},
+            {"marker_count": True},
+            {"marker_count": 1},
+            {"shorted_layers": ["met1"], "marker_count": 1},
+            {"markers": [{"layer": "met1"}]},
+            {"change_mask": True},
+        )
+        for case in cases:
+
+            def execute(command, work, stem, case=case, **kwargs):
+                if stem.endswith("-fixed-supply"):
+                    fixed_supply_report(self.stage, **{k: v for k, v in case.items() if k != "change_mask"})
+                    if case.get("change_mask"):
+                        (self.stage / "fixed-supply.csv").write_text("changed\n")
+                else:
+                    electrical_report(self.stage)
+
+            with self.subTest(case=case), patch.object(power, "run_native", side_effect=execute):
+                with self.assertRaises(ValueError):
+                    power.electrical_connectivity(self.root, self.project, self.stage)
 
     def test_all_scenarios_require_supply_sources_and_complete_current_reports(self):
         with self.assertRaises(FileNotFoundError):

@@ -56,6 +56,21 @@ class StatePairAliasTests(TestCase):
         with self.assertRaisesRegex(UnsupportedStateCorrespondence, "complete and bijective"):
             _state_pairs(gold, gate, registers)
 
+    def test_register_instances_survive_resizing_despite_recycled_net_and_liberty_names(self):
+        gold, gate, _ = self.models()
+        gate["netnames"]["count"]["bits"] = [21, 20]
+        registers = {
+            "gold": {
+                10: ("$flatten\\a.$auto$liberty.cc:266:create_ff$212", [], ("clk", 0)),
+                11: ("$flatten\\b.$auto$liberty.cc:266:create_ff$212", [], ("clk", 0)),
+            },
+            "gate": {
+                20: ("$flatten\\a.$auto$liberty.cc:266:create_ff$210", [], ("clk", 0)),
+                21: ("$flatten\\b.$auto$liberty.cc:266:create_ff$210", [], ("clk", 0)),
+            },
+        }
+        self.assertEqual(_state_pairs(gold, gate, registers), [(10, 20), (11, 21)])
+
 
 @skipUnless(shutil.which("yosys") and shutil.which("prlimit"), "requires native Yosys")
 class TransitionEquivalenceTests(TestCase):
