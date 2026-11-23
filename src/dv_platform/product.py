@@ -58,6 +58,7 @@ OPERATION_CAPABILITIES = {
     "cli.public.support-bundle": "cli.public",
     "cli.public.purge": "cli.public",
     "cli.enterprise.physical-optimize": "adapter.enterprise",
+    "cli.enterprise.physical-agents": "adapter.enterprise",
     "cli.enterprise.rtl-optimize": "adapter.enterprise",
     "cli.enterprise.signoff": "adapter.enterprise",
     "cli.enterprise.run": "adapter.enterprise",
