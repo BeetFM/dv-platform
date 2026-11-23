@@ -255,6 +255,21 @@ def _expose_states(models):
 def _state_pairs(gold, gate, registers):
     import re
 
+    named = {
+        label: {
+            re.sub(r"\.\$auto\$liberty\.cc:\d+:create_ff\$\d+$", "", state[0]): bit
+            for bit, state in states.items()
+            if state
+        }
+        for label, states in registers.items()
+    }
+    # Physical rewrites can recycle net aliases while retaining every register instance.
+    if (
+        named["gold"]
+        and named["gold"].keys() == named["gate"].keys()
+        and all(len(named[label]) == len(states) for label, states in registers.items())
+    ):
+        return [(named["gold"][name], named["gate"][name]) for name in sorted(named["gold"])]
     lookup = {
         (n, i): b
         for n, net in gate["netnames"].items()

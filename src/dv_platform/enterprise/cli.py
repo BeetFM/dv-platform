@@ -52,6 +52,12 @@ def build_parser() -> argparse.ArgumentParser:
     physical.add_argument("--project", type=Path, required=True)
     physical.add_argument("--ai", action="store_true")
     physical.add_argument("--max-iterations", type=int, choices=range(1, 4), default=3)
+    agents = commands.add_parser("physical-agents", help="run AI specialists over verified native physical actions")
+    agents.add_argument("--evidence", type=Path, required=True)
+    agents.add_argument("--baseline-analysis", type=Path, required=True)
+    agents.add_argument("--source-project", type=Path, required=True)
+    agents.add_argument("--output", type=Path, required=True)
+    agents.add_argument("--max-candidates", type=int, choices=range(1, 4), default=3)
     rtl = commands.add_parser("rtl-optimize", help="prove and physically measure document-grounded RTL changes")
     rtl.add_argument("--project", type=Path, required=True)
     rtl.add_argument("--max-iterations", type=int, choices=range(1, 4), default=3)
@@ -92,6 +98,18 @@ def main(argv: list[str] | None = None) -> int:
         if config.product.entitlement_path is None:
             plan = active_product_plan() or plan
         require_capability(plan, "cli.enterprise")
+        if args.command == "physical-agents":
+            from dv_platform.enterprise.physical_agents import run_physical_agents
+
+            data = run_physical_agents(
+                config,
+                args.evidence,
+                args.baseline_analysis,
+                args.output,
+                source_project=args.source_project,
+                max_candidates=args.max_candidates,
+            )
+            return _emit(args, data["accepted"], data)
         if args.command == "rtl-optimize":
             from dv_platform.enterprise.rtl_optimization import run_rtl_optimization
 

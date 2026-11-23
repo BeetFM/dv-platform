@@ -257,7 +257,9 @@ def _equivalence_checks(
 def _power_checks(
     work: Path, project: dict[str, Any], policy: dict[str, Any], stage: Path, checks: dict[str, Any]
 ) -> None:
-    electrical = _perform(work, stage, "erc", "OpenROAD/OpenDB", lambda: electrical_connectivity(work, project, stage))
+    electrical = _perform(
+        work, stage, "erc", "OpenROAD/OpenDB + KLayout", lambda: electrical_connectivity(work, project, stage)
+    )
     checks["erc"] = electrical
     power = _perform(work, stage, "power_grid", "OpenROAD/PDNSim", lambda: analyze_power(work, project, policy, stage))
     checks["power_grid"] = power

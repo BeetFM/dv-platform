@@ -211,8 +211,7 @@ def _execute_case(config, work, source, project, inputs, tools, repair) -> dict[
         destination = work / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source / name, destination)
-    driver = physical_driver(project, repair)
-    (work / "pd-driver.tcl").write_text(driver, encoding="utf-8")
+    (work / "pd-driver.tcl").write_text(physical_driver(project, repair), encoding="utf-8")
     invocation = EnterpriseInvocation(
         adapter="openroad",
         family="analyzer",
@@ -253,6 +252,7 @@ def _execute_case(config, work, source, project, inputs, tools, repair) -> dict[
         "pd-final.odb",
         "pd-final.def",
         "pd-timing.rpt",
+        "pd-drc.rpt",
         "pd-power.rpt",
         "pd-power.json",
         "pd-summary.json",

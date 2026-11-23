@@ -9,19 +9,20 @@ from pathlib import Path
 from typing import Any
 
 from dv_platform.enterprise.native import run_native
-from dv_platform.physical_design import finite_metric, project_input, tcl_string
+from dv_platform.physical_design import file_digest, finite_metric, project_input, tcl_string, write_document
 from dv_platform.signoff import number, read_document
 from dv_platform.sky130 import validate_tool_fingerprints
 
 
 def electrical_connectivity(work: Path, project: dict[str, Any], stage: Path) -> dict[str, Any]:
-    validate_tool_fingerprints(work, project, ("openroad",))
+    validate_tool_fingerprints(work, project, ("openroad", "klayout"))
     script = stage / "electrical.py"
-    report = stage / "electrical.json"
+    report = stage / "electrical-pins.json"
+    geometry = stage / "fixed-supply.csv"
     script.write_text(
-        _ELECTRICAL.replace("@ODB@", repr(str(work / project["deliverables"]["odb"]))).replace(
-            "@REPORT@", repr(str(report))
-        )
+        _ELECTRICAL.replace("@ODB@", repr(str(work / project["deliverables"]["odb"])))
+        .replace("@REPORT@", repr(str(report)))
+        .replace("@GEOMETRY@", repr(str(geometry)))
     )
     executable = shutil.which("openroad")
     if executable is None:
@@ -30,14 +31,110 @@ def electrical_connectivity(work: Path, project: dict[str, Any], stage: Path) ->
         (executable, "-no_init", "-exit", "-python", str(script)),
         work,
         stage.name + "-erc",
-        expected=(report.relative_to(work).as_posix(),),
+        expected=(report.relative_to(work).as_posix(), geometry.relative_to(work).as_posix()),
     )
     data = read_document(report)
     if type(data.get("checked_power_pins")) is not int or data["checked_power_pins"] < 1:
         raise ValueError("electrical analysis inspected no power pins")
     if type(data.get("violations")) is not int or data["violations"] < 0:
         raise ValueError("invalid electrical violation count")
+    fixed = _fixed_supply_geometry(work, stage, data)
+    data["violations"] += len(fixed["shorted_layers"])
+    data["fixed_supply_geometry"] = fixed
+    write_document(stage / "electrical.json", data)
     return data
+
+
+def _fixed_supply_geometry(work: Path, stage: Path, data: dict[str, Any]) -> dict[str, Any]:
+    geometry = stage / "fixed-supply.csv"
+    counts = data.get("fixed_supply_rectangles")
+    if (
+        type(data.get("dbu_per_micron")) is not int
+        or data["dbu_per_micron"] <= 0
+        or not isinstance(counts, dict)
+        or set(counts) != {"VPWR", "VGND"}
+        or any(type(count) is not int or count < 1 for count in counts.values())
+        or geometry.stat().st_size > 512 * 1024 * 1024
+    ):
+        raise ValueError("fixed supply geometry is incomplete or exceeds its bound")
+    geometry_digest = file_digest(geometry)
+    script = stage / "fixed-supply.rb"
+    script.write_text(_FIXED_SUPPLY)
+    fixed_report, markers = stage / "fixed-supply.json", stage / "fixed-supply-markers.csv"
+    executable = shutil.which("klayout")
+    if executable is None:
+        raise FileNotFoundError("KLayout is unavailable")
+    run_native(
+        (
+            executable,
+            "-b",
+            "-r",
+            str(script),
+            "-rd",
+            f"mask={geometry}",
+            "-rd",
+            f"report={fixed_report}",
+            "-rd",
+            f"markers={markers}",
+        ),
+        work,
+        stage.name + "-fixed-supply",
+        expected=(fixed_report.relative_to(work).as_posix(), markers.relative_to(work).as_posix()),
+    )
+    fixed = read_document(fixed_report)
+    layers, shorted = fixed.get("checked_layers"), fixed.get("shorted_layers")
+    if (
+        fixed.get("status") != "complete"
+        or fixed.get("shape_counts") != counts
+        or any(type(count) is not int for count in fixed["shape_counts"].values())
+        or not isinstance(layers, list)
+        or layers != data.get("fixed_supply_layers")
+        or not layers
+        or any(not isinstance(layer, str) or not layer for layer in layers)
+        or not isinstance(shorted, list)
+        or any(not isinstance(layer, str) or layer not in layers for layer in shorted)
+        or sorted(set(shorted)) != shorted
+        or type(fixed.get("marker_count")) is not int
+        or fixed["marker_count"] < len(shorted)
+        or bool(shorted) != bool(fixed["marker_count"])
+        or file_digest(geometry) != geometry_digest
+    ):
+        raise ValueError("fixed supply geometry verification is incomplete or inconsistent")
+    if _fixed_supply_markers(markers, shorted, fixed["marker_count"]) != fixed.get("markers"):
+        raise ValueError("fixed supply marker summary differs from the complete native report")
+    return {
+        **fixed,
+        "input_sha256": geometry_digest,
+        "report_sha256": file_digest(fixed_report),
+        "markers_sha256": file_digest(markers),
+    }
+
+
+def _fixed_supply_markers(path: Path, layers: list[str], count: int) -> list[dict[str, Any]]:
+    if path.stat().st_size > 512 * 1024 * 1024 or count > 5_000_000:
+        raise ValueError("fixed supply markers exceed their bound")
+    preview: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    actual = 0
+    with path.open(newline="") as stream:
+        rows = csv.reader(stream)
+        if next(rows, None) != ["layer", "kind", "xl", "yl", "xh", "yh"]:
+            raise ValueError("invalid fixed supply marker header")
+        for row in rows:
+            if len(row) != 6 or row[0] not in layers or row[1] not in ("overlap", "contact") or actual >= count:
+                raise ValueError("invalid fixed supply marker")
+            box = [int(value) for value in row[2:]]
+            if any(abs(value) >= 2**30 for value in box) or box[0] > box[2] or box[1] > box[3]:
+                raise ValueError("invalid fixed supply marker bounds")
+            if row[1] == "overlap" and (box[0] == box[2] or box[1] == box[3]):
+                raise ValueError("overlap marker has no area")
+            seen.add(row[0])
+            actual += 1
+            if len(preview) < 64:
+                preview.append({"layer": row[0], "kind": row[1], "nets": ["VPWR", "VGND"], "box_dbu": box})
+    if actual != count or seen != set(layers):
+        raise ValueError("incomplete fixed supply markers")
+    return preview
 
 
 def analyze_power(work: Path, project: dict[str, Any], policy: dict[str, Any], stage: Path) -> dict[str, Any]:
@@ -187,6 +284,7 @@ def current_density_bound(electrical: dict[str, Any], power: dict[str, Any], pol
 
 
 _ELECTRICAL = r"""
+import csv
 import json
 import odb
 db = odb.dbDatabase.create()
@@ -194,7 +292,27 @@ odb.read_db(db, @ODB@)
 block = db.getChip().getBlock()
 dbu = block.getDbUnitsPerMicron()
 result = {"checked_power_pins": 0, "violations": 0, "minimum_width_um": {}, "via_count": 0,
-          "minimum_via_cut_area_um2": None, "scope": "single-domain PG pins, body ties, and grid conductor geometry"}
+          "minimum_via_cut_area_um2": None, "dbu_per_micron": dbu,
+          "fixed_supply_rectangles": {"VPWR": 0, "VGND": 0},
+          "scope": "single-domain PG pins/body ties, conductor sizes, and fixed supply routing-metal contacts"}
+layers = set()
+mask = open(@GEOMETRY@, "w", newline="")
+writer = csv.writer(mask)
+writer.writerow(("net", "layer", "xl", "yl", "xh", "yh"))
+def rectangle(net, layer, box, origin=(0, 0)):
+    if layer is None:
+        raise ValueError("supply geometry has no layer; fixed geometry is incomplete")
+    if str(layer.getType()) != "ROUTING":
+        return
+    coords = (box.xMin() + origin[0], box.yMin() + origin[1],
+              box.xMax() + origin[0], box.yMax() + origin[1])
+    if coords[0] >= coords[2] or coords[1] >= coords[3] or any(abs(value) >= 2**30 for value in coords):
+        raise ValueError("invalid supply routing rectangle")
+    if sum(result["fixed_supply_rectangles"].values()) >= 5_000_000:
+        raise ValueError("fixed supply geometry exceeds its rectangle bound")
+    writer.writerow((net, layer.getName(), *coords))
+    result["fixed_supply_rectangles"][net] += 1
+    layers.add(layer.getName())
 def record_width(shape):
     layer = shape.getTechLayer()
     if layer is None or str(layer.getType()) != "ROUTING":
@@ -213,21 +331,46 @@ for inst in block.getInsts():
         if master.getName() not in ("VPWR", "VPB", "VGND", "VNB") or net is None or net.getName() != expected:
             result["violations"] += 1
         for pin in master.getMPins():
+            if hasattr(pin, "getPolygons") and list(pin.getPolygons()):
+                raise ValueError("unsupported polygonal PG master pin")
             for shape in pin.getGeometry():
                 record_width(shape)
+        if net is not None and net.getName() in result["fixed_supply_rectangles"]:
+            for layer, box in term.getGeometries():
+                rectangle(net.getName(), layer, box)
+if any(net.isSpecial() and str(net.getSigType()) in ("POWER", "GROUND")
+       and net.getName() not in ("VPWR", "VGND") for net in block.getNets()):
+    raise ValueError("unsupported additional fixed supply domain")
 for net_name in ("VPWR", "VGND"):
     net = block.findNet(net_name)
     if net is None:
         result["violations"] += 1
         continue
+    # shortcut: reject regular supply dbWire records; add a complete decoder when a target uses them.
+    if net.getWire() is not None:
+        raise ValueError("unsupported regular supply wire; fixed geometry is incomplete")
+    for term in net.getBTerms():
+        for pin in term.getBPins():
+            if hasattr(pin, "getPolygons") and list(pin.getPolygons()):
+                raise ValueError("unsupported polygonal PG boundary pin")
+            for box in pin.getBoxes():
+                rectangle(net_name, box.getTechLayer(), box)
     for wire in net.getSWires():
         for shape in wire.getWires():
             if shape.isVia():
                 via = shape.getTechVia() or shape.getBlockVia()
                 if via is None:
-                    result["violations"] += 1
-                    continue
-                for box in via.getBoxes():
+                    raise ValueError("missing supply via definition")
+                origin = shape.getViaXY()
+                boxes = list(via.getBoxes())
+                if not boxes:
+                    raise ValueError("empty supply via geometry")
+                bounds = (min(box.xMin() for box in boxes) + origin[0], min(box.yMin() for box in boxes) + origin[1],
+                          max(box.xMax() for box in boxes) + origin[0], max(box.yMax() for box in boxes) + origin[1])
+                if bounds != (shape.xMin(), shape.yMin(), shape.xMax(), shape.yMax()):
+                    raise ValueError("unsupported supply via transform")
+                for box in boxes:
+                    rectangle(net_name, box.getTechLayer(), box, origin)
                     if str(box.getTechLayer().getType()) == "CUT":
                         area = (box.xMax() - box.xMin()) * (box.yMax() - box.yMin()) / (dbu * dbu)
                         previous = result["minimum_via_cut_area_um2"]
@@ -235,6 +378,56 @@ for net_name in ("VPWR", "VGND"):
                         result["via_count"] += 1
             else:
                 record_width(shape)
+                rectangle(net_name, shape.getTechLayer(), shape)
+mask.close()
+result["fixed_supply_layers"] = sorted(layers)
 with open(@REPORT@, "w") as stream:
     json.dump(result, stream, allow_nan=False)
+"""
+
+
+_FIXED_SUPPLY = r"""
+require "csv"
+require "json"
+regions = Hash.new { |h, layer| h[layer] = {"VPWR" => RBA::Region.new, "VGND" => RBA::Region.new} }
+counts = {"VPWR" => 0, "VGND" => 0}
+CSV.foreach($mask).with_index do |row, index|
+  if index == 0
+    raise "invalid supply mask header" unless row == ["net", "layer", "xl", "yl", "xh", "yh"]
+    next
+  end
+  raise "invalid supply mask row" unless row.length == 6 && counts.key?(row[0]) && row[1] && !row[1].empty?
+  xy = row.drop(2).map { |v| Integer(v, 10) }
+  raise "invalid supply rectangle" unless xy[0] < xy[2] && xy[1] < xy[3] && xy.all? { |v| v.abs < 2**30 }
+  raise "supply mask exceeds its bound" if counts.values.sum >= 5_000_000
+  counts[row[0]] += 1
+  regions[row[1]][row[0]].insert(RBA::Box.new(*xy))
+end
+raise "empty supply geometry" unless counts.values.all? { |n| n > 0 }
+result = {"status" => "complete", "shape_counts" => counts, "checked_layers" => regions.keys.sort,
+          "shorted_layers" => [], "marker_count" => 0, "markers" => []}
+CSV.open($markers, "w") do |csv|
+  csv << ["layer", "kind", "xl", "yl", "xh", "yh"]
+  emit = lambda do |layer, kind, box|
+    raise "supply markers exceed their bound" if result["marker_count"] >= 5_000_000
+    xy = [box.left, box.bottom, box.right, box.top]
+    csv << [layer, kind, *xy]
+    result["marker_count"] += 1
+    if result["markers"].length < 64
+      result["markers"] << {"layer" => layer, "kind" => kind, "nets" => ["VPWR", "VGND"], "box_dbu" => xy}
+    end
+  end
+  regions.keys.sort.each do |layer|
+    pwr, gnd = regions[layer].values_at("VPWR", "VGND")
+    pwr.merge
+    gnd.merge
+    next if pwr.interacting(gnd).is_empty?
+    result["shorted_layers"] << layer
+    before = result["marker_count"]
+    (pwr & gnd).each_merged { |poly| emit.call(layer, "overlap", poly.bbox) }
+    pwr.separation_check(gnd, 1).each { |pair| emit.call(layer, "contact", pair.bbox) }
+    raise "supply contact has no marker" if result["marker_count"] == before
+  end
+end
+File.write($report, JSON.generate(result))
 """
