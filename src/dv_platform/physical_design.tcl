@@ -9,7 +9,21 @@ utl::metric PD::slew_slack_percent [expr {[sta::max_slew_check_slack_limit] * 10
 utl::metric PD::fanout_slack_percent [expr {[sta::max_fanout_check_slack_limit] * 100}]
 utl::metric PD::area_um2 [sta::format_area [rsz::design_area] 6]
 utl::metric PD::routed [design_is_routed]
-utl::metric PD::drc_violations [detailed_route_num_drvs]
+# Restored checkpoints have no detailed-router counter; check their current geometry.
+file delete -force pd-drc.rpt
+drt::check_drc -output_file pd-drc.rpt -marker_name dv_platform_physical
+set pd_drc_category [[ord::get_db_block] findMarkerCategory dv_platform_physical]
+if {$pd_drc_category eq "NULL" || [$pd_drc_category getSource] ne "DRT"} {
+  error "native DRC marker category is missing or has the wrong source"
+}
+set pd_drc_count [$pd_drc_category getMarkerCount]
+if {![string is integer -strict $pd_drc_count] || $pd_drc_count < 0} {
+  error "invalid native DRC count"
+}
+if {![file isfile pd-drc.rpt] || ($pd_drc_count > 0 && [file size pd-drc.rpt] == 0)} {
+  error "native DRC report is missing or empty with nonzero violations"
+}
+utl::metric PD::drc_violations $pd_drc_count
 utl::metric PD::antenna_violations [ant::antenna_violation_count]
 utl::metric PD::instance_count [sta::network_instance_count]
 utl::metric PD::view_count [llength [get_scenes *]]
@@ -66,5 +80,5 @@ report_power -scene $pd_power_scene -digits 6 > pd-power.rpt
 report_power -scene $pd_power_scene -digits 12 -format json > pd-power.json
 
 set pd_result [open pd-result.json w]
-puts $pd_result {{"schema_version":1,"status":"passed","checks":[{"check_id":"PD-ANALYSIS-COMPLETE","module":"physical_design","kind":"analysis","status":"passed"}],"artifacts":[{"kind":"metrics","path":"pd-metrics.json"},{"kind":"timing","path":"pd-timing.rpt"},{"kind":"power","path":"pd-power.rpt"},{"kind":"netlist","path":"pd-export.v"},{"kind":"sdc","path":"pd-export.sdc"},{"kind":"odb","path":"pd-final.odb"},{"kind":"def","path":"pd-final.def"}],"diagnostics":[]}}
+puts $pd_result {{"schema_version":1,"status":"passed","checks":[{"check_id":"PD-ANALYSIS-COMPLETE","module":"physical_design","kind":"analysis","status":"passed"}],"artifacts":[{"kind":"metrics","path":"pd-metrics.json"},{"kind":"drc","path":"pd-drc.rpt"},{"kind":"timing","path":"pd-timing.rpt"},{"kind":"power","path":"pd-power.rpt"},{"kind":"netlist","path":"pd-export.v"},{"kind":"sdc","path":"pd-export.sdc"},{"kind":"odb","path":"pd-final.odb"},{"kind":"def","path":"pd-final.def"}],"diagnostics":[]}}
 close $pd_result

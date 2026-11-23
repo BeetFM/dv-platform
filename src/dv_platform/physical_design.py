@@ -100,6 +100,7 @@ def load_physical_project(path: Path) -> dict[str, Any]:
         "pd-result.json",
         "pd-summary.json",
         "pd-timing.rpt",
+        "pd-drc.rpt",
         "pd-power.rpt",
         "pd-power.json",
         "pd-export.v",
