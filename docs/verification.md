@@ -1,5 +1,11 @@
 # Verification
 
+> **Evidence reset, 2026-11-22:** historical native evidence and manifests were
+> deleted at the user's request. Prior native results below are historical context,
+> not current qualification. See the [development README](development/README.md).
+> Portable checks remain available; strict `make verify-evidence` must fail without
+> a newly retained complete local evidence set.
+
 ## Automated checks
 
 ```bash
@@ -14,7 +20,7 @@ uv run python -m scripts.checks.branch_coverage .dv-platform/python-coverage.jso
 
 Tests cover requirement and repair validation, iterative acceptance and regression rejection, independent STA agreement, HTTP model transport, signed routing, entitlement and plugin boundaries, context compression, MCP cleanup, evidence tampering, and separate package contents. Provider transport tests use a local HTTP fixture. They do not prove a live AI call.
 
-Compatibility fingerprints cover the current public APIs, CLI help, entrypoints, schemas, and native Tcl driver. `repository_contracts` checks documentation links, local manifest records, and artifact hashes when available. Qualification evidence and artifacts under `qualification/evidence/` are private local files ignored by Git; evidence links below require those local files. Run `make verify-evidence` locally to require evidence manifests and every referenced artifact and verify every digest. CI runs these checks on Python 3.11, 3.12, and 3.13, builds both distributions, and audits dependencies. Native tool qualification requires a provisioned host.
+Compatibility fingerprints cover the current public APIs, CLI help, entrypoints, schemas, and native Tcl driver. `repository_contracts` checks documentation links, local manifest records, and every present artifact hash. Once any execution artifact is retained, every artifact for that run must be present and match its digest. Shared repository inputs, PDK/tools, and referenced evidence manifests alone do not establish that an execution is retained. Qualification evidence and artifacts under `qualification/evidence/` are private local files ignored by Git; evidence links below require those local files. Run `make verify-evidence` locally to require evidence manifests and every referenced artifact, including absent historical executions, and verify every digest. CI runs these checks on Python 3.11, 3.12, and 3.13, builds both distributions, and audits dependencies. Native tool qualification requires a provisioned host.
 
 ## Native qualification
 

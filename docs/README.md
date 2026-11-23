@@ -1,5 +1,10 @@
 # Physical-design workflow
 
+> **Current development:** follow the [bounded AES/Matrix loop](development/README.md).
+> Historical native evidence and manifests were deleted on 2026-11-22 at the user's
+> request. Earlier native results in this guide are historical context and cannot
+> certify or be independently replayed from the current checkout.
+
 ## RTL optimization
 
 `dv-enterprise rtl-optimize` reads declared Verilog/SystemVerilog and UTF-8 design documents,
@@ -157,6 +162,27 @@ The runner copies declared inputs into an isolated case directory, runs OpenROAD
 For AI execution the gateway supplies the current analysis, quantified requirement gaps, evidence IDs, and experiment history. The model returns a hypothesis and validated repair settings: capacitance/slew margins, setup/hold margins, and gate cloning. These settings invoke fixed native commands. Each candidate starts from the source flow, is measured, and is compared against the incumbent and original baseline limits. Rejected results feed the next decision; duplicate recipes are rejected. There are at most three candidate iterations.
 
 The source flow and physical strategy remain operator-authored. The AI does not invent arbitrary placement or clock-tree Tcl. Final acceptance requires the configured timing, electrical, routing, area, and power checks to pass. A failed or unavailable model call is recorded as such.
+
+`dv-enterprise physical-agents` adds cell-sizing, buffering and placement/clock
+specialists plus a coordinator. Specialists select checkpoint-bound action IDs:
+legal stronger cells, legal buffer branches, timing-driven placement or native CTS
+sink clustering. The coordinator chooses the next trial. Native tools apply the
+reviewed operations; model-authored Tcl, coordinates and constraint changes are
+rejected. A retained partial improvement gets a fresh electrical/geometry export
+before the next decision. All specialists share one budget of at most three trials.
+
+Supply `--evidence`, `--baseline-analysis`, the original `--source-project`,
+and a fresh `--output` inside the configured workspace. Network and the
+`physical_design` AI stage must be enabled. Complete source/final equivalence and
+independent layout checks run only after electrical screening closes; unknown or
+failed checks keep acceptance false. This produces a development result, not a
+signed release. The separately available RTL agent remains `rtl-optimize`.
+
+For a configured-provider experiment with a 4 GiB native-process limit, two
+threads and a maximum 7,200-second shared execution budget, use
+`scripts.qualification.physical_agents --allow-network` with the same input
+arguments and `--config`. Its execution status and electrical/validation outcome
+are reported separately. Historical comparison/release bundles are not generated.
 
 ## Configuration
 
