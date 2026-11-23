@@ -74,3 +74,9 @@ xsim.dir/
 schemas/*
 qualification/*
 scripts/qualification/*
+
+# Keep the specialist runner and its supported API contract reviewable.
+!scripts/qualification/physical_agents.py
+!qualification/policies/
+qualification/policies/*
+!qualification/policies/compatibility-baseline-v7.json

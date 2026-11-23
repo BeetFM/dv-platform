@@ -20,10 +20,17 @@ Do not restore proprietary implementation or FPGA/board adapters.
 - `scripts/qualification/openroad*.py`: native qualification and independent equivalence checking.
 - `src/dv_platform/{sky130,signoff,release}.py` and `enterprise/{timing,equivalence,layout,power,signoff,cpu}.py`: pinned v2 CPU preparation, complete timing replay, native verification, and independently approved releases.
 - `scripts/qualification/sky130*.py` and `docs/sky130-signoff.md`: reproducible SKY130 provisioning and qualification.
-- `qualification/evidence/PHYS-01/`: current local Luna execution records and their digest-bound artifacts.
+- `.dv-platform/development/`: current AES/Matrix input projects and bounded development outputs.
+- `docs/development/README.md`: current scope, historical summary, evidence reset and development limits.
 
 ## Checks
 
 Use `make check` for lint, formatting, typing, and portable repository checks; `make test` for tests. Use `make verify-evidence` to require every retained local artifact and verify all hashes. See `docs/verification.md` for native qualification.
-Preserve the pinned source fixture in `.dv-platform/openroad-live/fixture/`. Do not change retained evidence artifacts: their SHA-256 hashes are checked.
+Preserve the pinned source fixture in `.dv-platform/openroad-live/fixture/`.
+The user requested deletion of historical raw evidence on 2026-11-22. Do not restart
+archive recovery or regenerate historical comparison/release bundles. `make verify-evidence`
+must report missing manifests after this reset; do not weaken it or claim an archive pass.
+Follow `docs/development/README.md`: AES/Matrix only, one hypothesis at a time, at most
+three candidates per design, fixed original constraints, bounded time and storage.
+Preserve current selected-result identities and never mark unrun native checks as passed.
 Timing closure is measured against the original constraints. It does not grant sign-off approval.

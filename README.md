@@ -3,6 +3,13 @@
 ASIC physical-design execution and iterative timing repair using OpenROAD and OpenSTA.
 The agent reads measured timing and electrical failures, proposes bounded repair settings, executes a candidate, and uses the result to choose its next experiment. The loop stops on measured closure, an explicit stop, a failure, or its iteration budget (at most three).
 
+Current development is limited to AES and the complete Matrix tile, with one
+hypothesis and at most three candidates per design. The
+[development reset and working loop](docs/development/README.md) records the
+historical findings, requested evidence deletion, fixed constraints and resource
+limits. Older qualification/comparison documents are historical records; their raw
+evidence was deleted and their results do not certify the current checkout.
+
 ## Setup
 
 Python 3.11–3.13 and `uv` are required. Native execution also needs OpenROAD and standalone `sta`; independent equivalence qualification uses Yosys. Tool binaries are provisioned separately.
@@ -26,6 +33,9 @@ technology mapping, and measured OpenROAD/OpenSTA selection. Enable its separate
 AI stage explicitly; see [the RTL workflow](docs/README.md#rtl-optimization) for the project manifest
 and current frontend limits.
 See [workflow and configuration](docs/README.md), [SKY130 sign-off](docs/sky130-signoff.md), [verification and native evidence](docs/verification.md), and [agent instructions](AGENTS.md).
+The [ASIC optimization roadmap](docs/roadmap.md) and
+[former M1 benchmark protocol](docs/benchmark-protocol.md) retain the historical
+milestones and comparison method. The development README defines the active loop.
 
 ## Development
 
