@@ -70,13 +70,12 @@ xsim.dir/
 *.saif
 *.lyrdb
 
-# Folders
-schemas/*
+# Qualification source and schemas ship with the repository; native results stay local.
 qualification/*
-scripts/qualification/*
-
-# Keep the specialist runner and its supported API contract reviewable.
-!scripts/qualification/physical_agents.py
 !qualification/policies/
-qualification/policies/*
-!qualification/policies/compatibility-baseline-v7.json
+!qualification/fixtures/
+qualification/fixtures/*
+!qualification/fixtures/aes/
+!qualification/fixtures/tpu/
+!qualification/fixtures/rtl/
+!qualification/fixtures/openroad/
