@@ -11,11 +11,6 @@ dist/
 build/
 *.egg-info/
 .dv-platform/
-/generated/dv-platform/
-repo/
-
-# Qualification evidence and artifacts are private local files.
-/qualification/evidence/
 
 # Runtime and local stores
 *.log
@@ -55,12 +50,8 @@ Thumbs.db
 # Common EDA outputs
 sim_build/
 obj_dir/
-xsim.dir/
-.Xil/
 *.vcd
 *.fst
-*.wlf
-*.wdb
 *.vvp
 
 # Native physical-design checkpoints, timing data, and verification reports
@@ -69,13 +60,3 @@ xsim.dir/
 *.sdf
 *.saif
 *.lyrdb
-
-# Qualification source and schemas ship with the repository; native results stay local.
-qualification/*
-!qualification/policies/
-!qualification/fixtures/
-qualification/fixtures/*
-!qualification/fixtures/aes/
-!qualification/fixtures/tpu/
-!qualification/fixtures/rtl/
-!qualification/fixtures/openroad/

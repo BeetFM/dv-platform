@@ -1,20 +1,29 @@
 # Third-party notices
 
-The matrix benchmark under `qualification/fixtures/tpu/` comes from LogikBench
-via the pinned OpenROAD-flow-scripts revision in its `upstream.json`. The original
-Zero ASIC copyright notices and `LICENSES/LogikBench-MIT.txt` are retained. The
-benchmark name describes a TPU-style matrix tile; it is not Google TPU IP.
+The native orchestrator uses the Python standard library. AI routing uses
+LiteLLM, pinned in `requirements-ai.txt`, and its dependencies. LiteLLM is
+MIT-licensed; upstream package notices and dependency licenses apply. These
+separately installed packages are not bundled in the project sources. The
+counter RTL and Tcl stage recipe are project sources.
 
-The AES benchmark under `qualification/fixtures/aes/` originates from OpenCores
-via OpenROAD-flow-scripts. Its pinned revision and file hashes are recorded in
-`upstream.json`. The upstream LICENSE and source copyright notices are retained;
-redistributions of source, netlist, binary, and silicon must preserve the applicable
-notices and disclaimer.
+The AES-128 benchmark under `fixtures/aes/rtl/` is sourced from
+OpenCores via the pinned OpenROAD-flow-scripts revision in
+`fixtures/aes/upstream.json`. Preserve the ASICs World Services/Authors copyright,
+license conditions and disclaimer in `fixtures/aes/LICENSE` and the source files
+for source, netlist, binary and silicon redistribution. The local timing-stress
+SDC and known-answer testbench are project additions.
 
-The locked Python dependency inventory and licenses are exported by `scripts/release/sbom.py`. Optional AI execution uses LiteLLM and Tenacity; their transitive dependencies retain their own licenses.
+OpenROAD, OpenSTA, Yosys, Magic, KLayout and Netgen are separately installed tools;
+their upstream licenses apply. SKY130/open_pdks and Nangate45/FreePDK45 assets are
+retained local installations, not bundled with these Python sources. Preserve
+their upstream notices and technology licenses. The graph records the hashes of
+the actual assets and tool executables used by each run.
 
-OpenROAD, OpenSTA, Yosys, and OpenSSL are separately provisioned tools. Their licenses apply to their use and distribution.
+The retained `.dv-platform/openroad-live/fixture/` contains upstream OpenROAD
+flow examples and Nangate45 files. The agent reads the Nangate45 technology
+configuration, LEF, Liberty, PDN, tracks, RC and extraction rules in place; it does
+not run or redistribute the retained GCD design. OpenROAD flow sources carry
+BSD-3-Clause notices in the retained files.
 
-The SKY130 workflow separately provisions Magic, KLayout, Netgen, and the public SkyWater/open_pdks assets. Pinned source and PDK archive identities are in `src/dv_platform/sky130-pin.json`. Their upstream licenses and notices remain in the downloaded sources and technology archives; these tool binaries and foundry assets are not bundled into the Python distributions.
-
-The retained GCD/Nangate45 qualification assets originate from the OpenROAD repository revision recorded in `qualification/policies/openroad-fixture-v1.json`. Preserve upstream copyright and license notices in source assets and evidence.
+Retained tool/PDK provenance is in `.dv-platform/sky130/provisioning.json` and the
+upstream flow snapshot lock is `.dv-platform/orfs-autotuner-pinned/source-lock.json`.
