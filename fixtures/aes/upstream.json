@@ -1,0 +1,57 @@
+{
+  "repository": "The-OpenROAD-Project/OpenROAD-flow-scripts",
+  "revision": "95bfc77c9e323a71ce5b57c03cfae6a17fd098d8",
+  "top": "aes_cipher_top",
+  "scope": "Unmodified encryption RTL and include file; decryption modules are not needed by this top",
+  "files": [
+    {
+      "local_path": "fixtures/aes/LICENSE",
+      "upstream_path": "flow/designs/src/aes/LICENSE",
+      "git_blob_sha1": "f68126242134f4316a8587658897c88e8e38dd01",
+      "sha256": "628b5468499d9dbe5bfbc6271b854a1112461ca308acae42db173d3b10c09331",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/95bfc77c9e323a71ce5b57c03cfae6a17fd098d8/flow/designs/src/aes/LICENSE"
+    },
+    {
+      "local_path": "fixtures/aes/README.md",
+      "upstream_path": "flow/designs/src/aes/README.md",
+      "git_blob_sha1": "113db47b5e2403bce61a0df670f01ecafa36e709",
+      "sha256": "f039d4d737568e3f3b1f9c09ffc5c4a4b600211161699bc7711da6a2354ede5c",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/95bfc77c9e323a71ce5b57c03cfae6a17fd098d8/flow/designs/src/aes/README.md"
+    },
+    {
+      "local_path": "fixtures/aes/rtl/aes_cipher_top.v",
+      "upstream_path": "flow/designs/src/aes/aes_cipher_top.v",
+      "git_blob_sha1": "4a30891cf0dd5bcdeaa1acc5848f12f2677d6ec4",
+      "sha256": "ab39a4a094dc8cfde90fcaa4c1aaf7dc9bf75b57ed762e11a985b88f6b23996c",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/95bfc77c9e323a71ce5b57c03cfae6a17fd098d8/flow/designs/src/aes/aes_cipher_top.v"
+    },
+    {
+      "local_path": "fixtures/aes/rtl/aes_key_expand_128.v",
+      "upstream_path": "flow/designs/src/aes/aes_key_expand_128.v",
+      "git_blob_sha1": "d319a469fa56b9c215975a313dfb89bd9dc5f95f",
+      "sha256": "bf06921c6fe80a69674f8b38160e8d677e1c4cc1a96befee2ac136bed3fe48c6",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/95bfc77c9e323a71ce5b57c03cfae6a17fd098d8/flow/designs/src/aes/aes_key_expand_128.v"
+    },
+    {
+      "local_path": "fixtures/aes/rtl/aes_rcon.v",
+      "upstream_path": "flow/designs/src/aes/aes_rcon.v",
+      "git_blob_sha1": "52110db98173155a4dcaa6938911a15ac8aa6b4c",
+      "sha256": "1e8a0d1f8c3da8d382adb94e98bacfab455683ca3bca282b982179c0f7607e8e",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/95bfc77c9e323a71ce5b57c03cfae6a17fd098d8/flow/designs/src/aes/aes_rcon.v"
+    },
+    {
+      "local_path": "fixtures/aes/rtl/aes_sbox.v",
+      "upstream_path": "flow/designs/src/aes/aes_sbox.v",
+      "git_blob_sha1": "0564ade507d858a9f2c0e29d9729c5d7b0280b7b",
+      "sha256": "7f4fe4173d58017eb2520fb130b3b779d63a373463cb0198bd66c4371184d7fb",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/95bfc77c9e323a71ce5b57c03cfae6a17fd098d8/flow/designs/src/aes/aes_sbox.v"
+    },
+    {
+      "local_path": "fixtures/aes/rtl/timescale.v",
+      "upstream_path": "flow/designs/src/aes/timescale.v",
+      "git_blob_sha1": "ff9e265a80ddab4fe62a1c00186d58b627b6e9b4",
+      "sha256": "0833b736793bc11f640ed66357614c0f5cf30a548a7e515333b1e46438b2cb6b",
+      "source_url": "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/95bfc77c9e323a71ce5b57c03cfae6a17fd098d8/flow/designs/src/aes/timescale.v"
+    }
+  ]
+}

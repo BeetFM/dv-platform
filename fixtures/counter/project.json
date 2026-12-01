@@ -1,0 +1,52 @@
+{
+  "name": "counter_nangate45",
+  "top": "counter",
+  "rtl": "fixtures/counter/counter.v",
+  "sdc": "fixtures/counter/counter.sdc",
+  "platform": ".dv-platform/openroad-live/fixture/Nangate45",
+  "runner": ".dv-platform/sky130/tools/run",
+  "parameters": {
+    "core_size_um": 50.0,
+    "density": 0.4,
+    "padding": 1,
+    "timing_driven": false,
+    "repair_design": true,
+    "repair_setup": true,
+    "repair_hold": true
+  },
+  "targets": {
+    "setup_slack_ns": 0.0,
+    "hold_slack_ns": 0.0,
+    "max_cell_area_um2": 1000.0,
+    "max_route_drc": 0
+  },
+  "limits": {"stage_seconds": 180, "max_stage_runs": 16, "worker_trials": 3},
+  "models": {
+    "manager": "gpt-6.1-sol",
+    "worker": "gpt-6-luna",
+    "model_list": [
+      {
+        "model_name": "gpt-6.1-sol",
+        "litellm_params": {
+          "model": "openai/gpt-6.1-sol",
+          "api_base": "os.environ/AGENT_API_BASE",
+          "api_key": "os.environ/AGENT_API_KEY"
+        }
+      },
+      {
+        "model_name": "gpt-6-luna",
+        "litellm_params": {
+          "model": "openai/gpt-6-luna",
+          "api_base": "os.environ/SUBAGENT_API_BASE",
+          "api_key": "os.environ/SUBAGENT_API_KEY"
+        }
+      }
+    ],
+    "manager_output_tokens": 2400,
+    "worker_output_tokens": 1600,
+    "manager_reasoning_effort": "high",
+    "worker_reasoning_effort": "medium",
+    "max_calls": 48,
+    "max_total_tokens": 96000
+  }
+}
